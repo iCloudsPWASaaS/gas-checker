@@ -1,4 +1,5 @@
-﻿import { Pool } from "pg";
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Pool } from "pg";
 import { env } from "@/lib/env";
 
 let pool: Pool | null = null;
