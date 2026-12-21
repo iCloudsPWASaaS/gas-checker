@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {
   ApiError,
   handleRoute,

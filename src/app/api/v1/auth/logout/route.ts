@@ -1,15 +1,9 @@
-import { authenticate, handleRoute, ok } from "@/lib/api";
+﻿import { handleRoute, ok } from "@/lib/api";
+import { destroySession } from "@/lib/local-auth";
 
-export async function POST(request: Request) {
+export async function POST(_request: Request) {
   return handleRoute(async () => {
-    const { admin, token } = await authenticate(request);
-    if (token) {
-      try {
-        await admin.auth.admin.signOut(token, "global");
-      } catch {
-        // Token may already be revoked - logout still succeeds.
-      }
-    }
+    await destroySession();
     return ok({ success: true });
   });
 }

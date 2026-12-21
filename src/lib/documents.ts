@@ -70,7 +70,7 @@ export async function recalcDocumentPayment(admin: AdminClient, userId: string, 
 
   if (!document) return null;
 
-  const amountPaid = (payments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const amountPaid = (payments || []).reduce((sum: number, payment: any) => sum + Number(payment.amount || 0), 0);
   const total = Number(document.total || 0);
   const balance = Number((total - amountPaid).toFixed(2));
   const round = (value: number) => Number(value.toFixed(2));

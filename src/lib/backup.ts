@@ -213,7 +213,7 @@ export async function restoreUserData(
   }
 
   const { data: existingDocs } = await admin.from("documents").select("number").eq("user_id", userId);
-  const usedNumbers = new Set((existingDocs || []).map((doc) => String(doc.number)));
+  const usedNumbers = new Set((existingDocs || []).map((doc: any) => String(doc.number)));
   const documentMap = new Map<string, string>();
 
   for (const document of data.documents || []) {

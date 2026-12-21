@@ -1,10 +1,9 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { handleRoute, ok } from "@/lib/api";
+﻿import { handleRoute, ok } from "@/lib/api";
+import { destroySession } from "@/lib/local-auth";
 
 export async function POST() {
   return handleRoute(async () => {
-    const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+    await destroySession();
     return ok({ success: true });
   });
 }

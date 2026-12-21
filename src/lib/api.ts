@@ -1,15 +1,13 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { ZodError } from "zod";
-import type { User } from "@supabase/supabase-js";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAccount, type Account } from "@/lib/account";
+import { getSessionUser, getSessionUserFromBearer } from "@/lib/local-auth";
 
 export class ApiError extends Error {
   status: number;
   code: string;
   details?: unknown;
-
   constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.status = status;
@@ -31,12 +29,11 @@ export function isDbNotReady(error: unknown) {
   if (!candidate) return false;
   const text = `${candidate.code || ""} ${candidate.message || ""} ${candidate.details || ""}`.toLowerCase();
   return (
-    candidate.code === "PGRST106" ||
-    candidate.code === "PGRST205" ||
-    text.includes("schema cache") ||
-    text.includes("could not find the table") ||
-    text.includes("invalid schema") ||
-    text.includes("schema must be one of")
+    candidate.code === "42P01" || // undefined_table
+    candidate.code === "3D000" || // invalid_catalog_name
+    candidate.code === "3F000" || // invalid_schema_name
+    text.includes("relation") && text.includes("does not exist") ||
+    text.includes("schema") && text.includes("does not exist")
   );
 }
 
@@ -51,14 +48,7 @@ export function handleRoute<T>(handler: () => Promise<T | Response>): Promise<Re
         return fail(422, "VALIDATION_ERROR", "Please check the supplied fields.", error.flatten());
       }
       if (isDbNotReady(error)) {
-        return fail(
-          503,
-          "DATABASE_NOT_READY",
-          "The gas-checker database schema is not ready. Run supabase/migrations/0001_init.sql and expose the gas-checker schema in Supabase API settings.",
-        );
-      }
-      if (error instanceof Error && /missing environment variable/i.test(error.message)) {
-        return fail(500, "CONFIGURATION_ERROR", error.message);
+        return fail(503, "DATABASE_NOT_READY", "The gas-checker database schema is not ready on the configured Postgres server.");
       }
       console.error("[api]", error);
       const message = error instanceof Error ? error.message : "Unexpected server error";
@@ -67,38 +57,21 @@ export function handleRoute<T>(handler: () => Promise<T | Response>): Promise<Re
 }
 
 export type AuthContext = {
-  user: User;
+  user: any;
   admin: AdminClient;
   token: string | null;
 };
 
 export async function authenticate(request: Request): Promise<AuthContext> {
   const admin = createAdminClient();
-  const authorization = request.headers.get("authorization");
 
-  if (authorization) {
-    if (!authorization.toLowerCase().startsWith("bearer ")) {
-      throw new ApiError(401, "UNAUTHORIZED", "Authorization header must use a Bearer token.");
-    }
-    const token = authorization.slice(7).trim();
-    const { data, error } = await admin.auth.getUser(token);
-    if (error || !data.user) {
-      throw new ApiError(401, "INVALID_TOKEN", "Access token is invalid or expired.");
-    }
-    return { user: data.user, admin, token };
-  }
+  const bearerUser = await getSessionUserFromBearer(request);
+  if (bearerUser) return { user: bearerUser, admin, token: "bearer" };
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    throw new ApiError(401, "UNAUTHORIZED", "Sign in to continue.");
-  }
+  const cookieUser = await getSessionUser();
+  if (cookieUser) return { user: cookieUser, admin, token: "cookie" };
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  return { user: data.user, admin, token: session?.access_token || null };
+  throw new ApiError(401, "UNAUTHORIZED", "Sign in to continue.");
 }
 
 export async function requireAccount(request: Request): Promise<{ ctx: AuthContext; account: Account }> {
@@ -113,10 +86,7 @@ export function requireActiveSubscription(account: Account) {
       402,
       "SUBSCRIPTION_REQUIRED",
       "Your free trial has ended. Choose a plan to keep using Gas Checker.",
-      {
-        subscription: account.subscription,
-        trial_end: account.subscription?.trial_end || null,
-      },
+      { subscription: account.subscription, trial_end: account.subscription?.trial_end || null },
     );
   }
 }

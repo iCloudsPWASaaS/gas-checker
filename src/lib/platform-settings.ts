@@ -1,4 +1,4 @@
-import type { AdminClient } from "@/lib/supabase/admin";
+﻿import type { AdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 
 export type PlatformSettings = {
@@ -24,7 +24,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
 };
 
 export async function getPlatformSettings(admin: AdminClient): Promise<PlatformSettings> {
-  const { data, error } = await admin
+  const { data, error } = await (admin as any)
     .from("platform_settings")
     .select("*")
     .eq("id", 1)

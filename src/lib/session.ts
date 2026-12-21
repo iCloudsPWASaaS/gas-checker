@@ -1,22 +1,18 @@
-import { redirect } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+﻿import { redirect } from "next/navigation";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 import { getAccount, type Account } from "@/lib/account";
 import { isDbNotReady } from "@/lib/api";
+import { getSessionUser } from "@/lib/local-auth";
 
 export type WebSession = {
-  user: User;
+  user: any;
   admin: AdminClient;
   account: Account | null;
   dbError: string | null;
 };
 
 export async function getWebSession(): Promise<WebSession | null> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return null;
 
   const admin = createAdminClient();
@@ -29,8 +25,7 @@ export async function getWebSession(): Promise<WebSession | null> {
         user,
         admin,
         account: null,
-        dbError:
-          "The gas-checker database schema is not set up yet. Run supabase/migrations/0001_init.sql and 0002_admin.sql in your Supabase SQL editor, then add gas-checker to the exposed schemas.",
+        dbError: "The gas-checker database schema is not ready on the configured Postgres server.",
       };
     }
     throw error;

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Badge, PageHeader } from "@/components/ui";

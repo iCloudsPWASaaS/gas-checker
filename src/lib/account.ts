@@ -1,7 +1,6 @@
-import type { User } from "@supabase/supabase-js";
-import type { AdminClient } from "@/lib/supabase/admin";
-import { getPlatformSettings } from "@/lib/platform-settings";
-import { TRIAL_PLAN_ID } from "@/lib/plans";
+﻿import type { AdminClient } from "@/lib/supabase/admin";
+
+type User = { id: string; email?: string | null; user_metadata?: Record<string, unknown> };
 
 export type SubscriptionRecord = {
   id: string;
@@ -46,6 +45,13 @@ export type Account = {
   is_trialing: boolean;
 };
 
+export const TRIAL_PLAN_ID = "pro";
+export const PLAN_SEEDS: PlanRecord[] = [
+  { id:"starter", name:"Starter", description:"For sole gas engineers getting started.", monthly_price:9.99, yearly_price:99, currency:"GBP", features:["Unlimited certificates","Invoices & quotes","Schedule & reminders","Gas rate calculator","Cloud backup"], max_users:1, max_reports:null, sort_order:1, is_active:true },
+  { id:"pro", name:"Professional", description:"Everything a growing heating business needs.", monthly_price:19.99, yearly_price:199, currency:"GBP", features:["Everything in Starter","Unlimited contacts","Payment tracking","Branded PDF certificates","Priority support"], max_users:3, max_reports:null, sort_order:2, is_active:true },
+  { id:"business", name:"Business", description:"For teams of engineers and office staff.", monthly_price:34.99, yearly_price:349, currency:"GBP", features:["Everything in Professional","Up to 10 team members","Company-wide reporting","Dedicated onboarding"], max_users:10, max_reports:null, sort_order:3, is_active:true },
+];
+
 export function isActiveStatus(subscription: SubscriptionRecord | null, now = new Date()) {
   if (!subscription) return false;
   if (subscription.status === "trialing") {
@@ -64,43 +70,30 @@ export async function ensureProvisioned(user: User, admin: AdminClient) {
   const fullName = (metadata.full_name as string) || (metadata.name as string) || null;
   const companyName = (metadata.company_name as string) || null;
   const phone = (metadata.phone as string) || null;
+  const db = admin as any;
 
-  const { error: profileError } = await admin.from("profiles").upsert(
-    {
-      id: user.id,
-      email,
-      full_name: fullName,
-      company_name: companyName,
-      phone,
-    },
+  const { error: profileError } = await db.from("profiles").upsert(
+    { id: user.id, email, full_name: fullName, company_name: companyName, phone },
     { onConflict: "id", ignoreDuplicates: true },
   );
   if (profileError) throw profileError;
 
-  const { error: settingsError } = await admin.from("settings").upsert(
-    {
-      user_id: user.id,
-      company_name: companyName,
-      email,
-      phone,
-    },
+  const { error: settingsError } = await db.from("settings").upsert(
+    { user_id: user.id, company_name: companyName, email, phone },
     { onConflict: "user_id", ignoreDuplicates: true },
   );
   if (settingsError) throw settingsError;
 
-  const { data: existing, error: existingError } = await admin
-    .from("subscriptions")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: existing, error: existingError } = await db.from("subscriptions").select("id").eq("user_id", user.id).maybeSingle();
   if (existingError) throw existingError;
 
   if (!existing) {
+    const { getPlatformSettings } = await import("@/lib/platform-settings");
     const platform = await getPlatformSettings(admin);
     const trialDays = platform.trial_days;
     const trialStart = new Date();
     const trialEnd = new Date(trialStart.getTime() + trialDays * 24 * 60 * 60 * 1000);
-    const { error: subscriptionError } = await admin.from("subscriptions").insert({
+    const { error: subscriptionError } = await db.from("subscriptions").insert({
       user_id: user.id,
       plan_id: TRIAL_PLAN_ID,
       status: "trialing",
@@ -117,8 +110,8 @@ export async function ensureProvisioned(user: User, admin: AdminClient) {
 }
 
 export async function getAccount(user: User, admin?: AdminClient): Promise<Account> {
-  const client = admin;
-  if (!client) throw new Error("Supabase admin client is required");
+  const client = admin as any;
+  if (!client) throw new Error("DB client is required");
   await ensureProvisioned(user, client);
 
   const [{ data: profile }, { data: settings }, { data: subscription }] = await Promise.all([
@@ -133,12 +126,7 @@ export async function getAccount(user: User, admin?: AdminClient): Promise<Accou
   if (sub && sub.status === "trialing" && sub.trial_end && new Date(sub.trial_end) < now) {
     await client.from("subscriptions").update({ status: "expired" }).eq("id", sub.id);
     sub = { ...sub, status: "expired" };
-  } else if (
-    sub &&
-    sub.status === "active" &&
-    sub.current_period_end &&
-    new Date(sub.current_period_end) < now
-  ) {
+  } else if (sub && sub.status === "active" && sub.current_period_end && new Date(sub.current_period_end) < now) {
     const nextStatus = sub.cancel_at_period_end ? "expired" : "past_due";
     await client.from("subscriptions").update({ status: nextStatus }).eq("id", sub.id);
     sub = { ...sub, status: nextStatus };
@@ -151,10 +139,9 @@ export async function getAccount(user: User, admin?: AdminClient): Promise<Accou
   }
 
   const active = isActiveStatus(sub, now);
-  const trialDaysLeft =
-    sub?.status === "trialing" && sub.trial_end
-      ? Math.max(0, Math.ceil((new Date(sub.trial_end).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
-      : 0;
+  const trialDaysLeft = sub?.status === "trialing" && sub.trial_end
+    ? Math.max(0, Math.ceil((new Date(sub.trial_end).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
+    : 0;
 
   return {
     profile: (profile as Record<string, unknown> | null) || null,

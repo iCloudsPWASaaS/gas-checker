@@ -1,27 +1,36 @@
-import { cookies } from "next/headers";
-import { createServerClient } from "@supabase/ssr";
-import { env } from "@/lib/env";
+﻿import { cookies } from "next/headers";
+import { getSessionUser } from "@/lib/local-auth";
 
+// Compatibility wrapper: returns an object with auth.getUser()/getSession() like supabase server client.
 export async function createSupabaseServerClient() {
-  const cookieStore = await cookies();
-
-  return createServerClient(env.supabaseUrl, env.supabaseKey, {
-    db: {
-      schema: env.schema,
-    },
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
+  return {
+    auth: {
+      async getUser() {
+        const user = await getSessionUser();
+        if (!user) return { data: { user: null }, error: null };
+        // shape like supabase user
+        return { data: { user }, error: null };
       },
-      setAll(cookiesToSet) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        } catch {
-          // Called from a Server Component - middleware refreshes the session.
-        }
+      async getSession() {
+        const user = await getSessionUser();
+        if (!user) return { data: { session: null }, error: null };
+        return { data: { session: { access_token: "cookie", user } }, error: null };
+      },
+      async signInWithPassword({ email, password }: { email: string; password: string }) {
+        const { signInUser, createSession } = await import("@/lib/local-auth");
+        const res = await signInUser(email, password);
+        if (res.error || !res.user) return { data: { user: null, session: null }, error: res.error || { message: "Invalid login" } };
+        await createSession(res.user.id);
+        return { data: { user: res.user, session: { access_token: "cookie" } }, error: null };
+      },
+      async exchangeCodeForSession(_code: string) {
+        return { data: {}, error: null };
+      },
+      async signOut() {
+        const { destroySession } = await import("@/lib/local-auth");
+        await destroySession();
+        return { error: null };
       },
     },
-  });
+  } as any;
 }
