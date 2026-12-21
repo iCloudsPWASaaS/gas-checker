@@ -1,4 +1,4 @@
-import {
+﻿import {
   handleRoute,
   ok,
   requireActiveSubscription,
@@ -88,10 +88,10 @@ export async function GET(request: Request) {
     ]);
 
     const invoiceRows = invoices.data || [];
-    const outstanding = invoiceRows.reduce((sum: number, invoice: any) => sum + Number(invoice.balance || 0), 0);
-    const totalInvoiced = invoiceRows.reduce((sum: number, invoice: any) => sum + Number(invoice.total || 0), 0);
-    const totalPaid = invoiceRows.reduce((sum: number, invoice: any) => sum + Number(invoice.amount_paid || 0), 0);
-    const overdueInvoices = invoiceRows.filter((invoice: any) => invoice.status === "overdue").length;
+    const outstanding = invoiceRows.reduce((sum: number, invoice: Record<string, unknown>) => sum + Number(invoice.balance || 0), 0);
+    const totalInvoiced = invoiceRows.reduce((sum: number, invoice: Record<string, unknown>) => sum + Number(invoice.total || 0), 0);
+    const totalPaid = invoiceRows.reduce((sum: number, invoice: Record<string, unknown>) => sum + Number(invoice.amount_paid || 0), 0);
+    const overdueInvoices = invoiceRows.filter((invoice: Record<string, unknown>) => invoice.status === "overdue").length;
 
     return ok({
       counts: {
