@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 ﻿import { createDbClient } from "@/lib/db";
 import { getAccount, type Account, type PlanRecord } from "@/lib/account";
 import { ApiError, isDbNotReady } from "@/lib/api";

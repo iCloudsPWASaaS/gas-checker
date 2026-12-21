@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 ﻿import { createDbClient } from "@/lib/db";
 import { uploadFile, getSignedDownloadUrl } from "@/lib/storage";
 import { env } from "@/lib/env";

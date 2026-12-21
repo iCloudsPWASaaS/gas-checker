@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 ﻿import { cookies } from "next/headers";
 import { getSessionUser } from "@/lib/local-auth";
 

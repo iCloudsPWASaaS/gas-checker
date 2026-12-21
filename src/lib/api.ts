@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 ﻿import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";

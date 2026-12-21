@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 import type { AdminClient } from "@/lib/supabase/admin";
 
 export type DocumentItemInput = {

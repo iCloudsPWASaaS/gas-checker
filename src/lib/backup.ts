@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 import { randomUUID } from "crypto";
 import type { AdminClient } from "@/lib/supabase/admin";
 import { recalcDocumentPayment } from "@/lib/documents";

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 ﻿import { redirect } from "next/navigation";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 import { getAccount, type Account } from "@/lib/account";

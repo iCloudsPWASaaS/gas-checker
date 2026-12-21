@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";

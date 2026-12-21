@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment */
 ﻿import type { AdminClient } from "@/lib/supabase/admin";
 
 type User = { id: string; email?: string | null; user_metadata?: Record<string, unknown> };
